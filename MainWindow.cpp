@@ -2,6 +2,7 @@
 #include "Logger.h"
 #include "ui_MainWindow.h"
 #include "Renderer.h"
+#include "BallPhysics.h"
 #include <QKeyEvent>
 #include <QColorDialog>
 
@@ -66,9 +67,29 @@ void MainWindow::updateFrame()
     const float dt = 0.016f;
 
     if (mBallObject && mTerrainObject) {
+        // === BALL ARROW KEY CONTROLS ===
+        glm::vec3 pushDir(0.0f);
+
+        // Get camera horizontal forward & right directions
+        glm::vec3 camForward = glm::normalize(glm::vec3(mCamera->mForward.x, 0.0f, mCamera->mForward.z));
+        glm::vec3 camRight   = glm::normalize(glm::vec3(mCamera->mRight.x, 0.0f, mCamera->mRight.z));
+
+        if (mInput.Up)    pushDir += camForward;
+        if (mInput.Down)  pushDir -= camForward;
+        if (mInput.Right) pushDir += camRight;
+        if (mInput.Left)  pushDir -= camRight;
+
+        if (glm::length(pushDir) > 0.0f) {
+            pushDir = glm::normalize(pushDir);
+            float pushForce = 15.0f; // Adjust this to make the ball roll faster or slower
+            mBallPhysics.inputForce = pushDir * pushForce;
+        } else {
+            mBallPhysics.inputForce = glm::vec3(0.0f);
+        }
+
         Mesh* mesh = mTerrainObject->getMesh();
 
-        // Pass the terrain's model matrix into update:
+        // Pass terrain's model matrix into update
         mBallPhysics.update(dt, mesh->getVertices(), mesh->getIndices(), mTerrainObject->getModelMatrix());
 
         // Update ball visual position
@@ -179,6 +200,12 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
     if (event->key() == Qt::Key_S) mInput.S = true;
     if (event->key() == Qt::Key_A) mInput.A = true;
     if (event->key() == Qt::Key_D) mInput.D = true;
+
+    // === Arrow keys pressed ===
+    if (event->key() == Qt::Key_Up)    mInput.Up = true;
+    if (event->key() == Qt::Key_Down)  mInput.Down = true;
+    if (event->key() == Qt::Key_Left)  mInput.Left = true;
+    if (event->key() == Qt::Key_Right) mInput.Right = true;
 }
 
 void MainWindow::keyReleaseEvent(QKeyEvent* event) {
@@ -186,6 +213,12 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_S) mInput.S = false;
     if (event->key() == Qt::Key_A) mInput.A = false;
     if (event->key() == Qt::Key_D) mInput.D = false;
+
+    // === Arrow keys released ===
+    if (event->key() == Qt::Key_Up)    mInput.Up = false;
+    if (event->key() == Qt::Key_Down)  mInput.Down = false;
+    if (event->key() == Qt::Key_Left)  mInput.Left = false;
+    if (event->key() == Qt::Key_Right) mInput.Right = false;
 }
 
 void MainWindow::mousePressEvent(QMouseEvent *event) {

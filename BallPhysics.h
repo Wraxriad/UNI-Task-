@@ -16,6 +16,7 @@ public:
     glm::vec3 position{0.0f};
     glm::vec3 velocity{0.0f};
     glm::vec3 acceleration{0.0f};
+    glm::vec3 inputForce{0.0f};
 
     float radius = 0.5f;
     float gravity = -9.81f;
@@ -164,6 +165,9 @@ public:
             // Newton's 2nd Law on the triangle slope:
             glm::vec3 a_slide = g - glm::dot(g, normal) * normal;
             acceleration = isRolling ? (5.0f / 7.0f) * a_slide : a_slide;
+
+            glm::vec3 pushOnSlope = inputForce - glm::dot(inputForce, normal) * normal;
+            acceleration += pushOnSlope;
 
             // Friction opposing velocity
             if (glm::length(velocity) > 1e-4f) {

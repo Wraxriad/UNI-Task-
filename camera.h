@@ -4,10 +4,14 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+
 struct Input {
     bool W{false}, A{false}, S{false}, D{false};
     bool RMB{false};
     bool MMB{false};
+
+    // Add arrow keys:
+    bool Up{false}, Down{false}, Left{false}, Right{false};
 };
 
 class Camera
