@@ -43,6 +43,7 @@ set(SOURCES
     light.cpp light.h
     stb_image.h
     delaunator.hpp
+    BallPhysics.h
 )
 
 # all shader and script files shown in IDE

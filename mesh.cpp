@@ -277,17 +277,16 @@ void Mesh::loadRawPoints(std::string fileName) {
     }
 
     std::string line;
-    // this will skip the first two lines
-    std::getline(file, line);
-    std::getline(file, line);
+    std::getline(file, line); // Skip header line 1
+    std::getline(file, line); // Skip header line 2
 
     bool firstPoint = true;
     glm::dvec3 offset(0.0);
-    float scale = 0.001f; // resuse the size if the index's
+    float scale = 0.001f;
 
     std::vector<double> coords2D;
-    float minZ = 1e9f;
-    float maxZ = -1e9f;
+    float minY = 1e9f;
+    float maxY = -1e9f;
 
     while (std::getline(file, line)) {
         if (line.empty()) continue;
@@ -302,26 +301,29 @@ void Mesh::loadRawPoints(std::string fileName) {
         }
 
         Vertex v;
-        v.position.x = static_cast<float>((rawX - offset.x) * scale);
-        v.position.y = static_cast<float>((rawY - offset.y) * scale);
-        v.position.z = static_cast<float>((rawZ - offset.z) * scale);
+        // SWAP Y AND Z HERE:
+        v.position.x = static_cast<float>((rawX - offset.x) * scale); // Horizontal X
+        v.position.y = static_cast<float>((rawZ - offset.z) * scale); // Height -> Y (UP)
+        v.position.z = static_cast<float>((rawY - offset.y) * scale); // Horizontal Z
         v.textureCoordinate = glm::vec2(0.0f);
 
-        if (v.position.z < minZ) minZ = v.position.z;
-        if (v.position.z > maxZ) maxZ = v.position.z;
+        // Track height on Y
+        if (v.position.y < minY) minY = v.position.y;
+        if (v.position.y > maxY) maxY = v.position.y;
 
         mVertices.push_back(v);
 
+        // Delaunator triangulates the ground plane (X and Z):
         coords2D.push_back(v.position.x);
-        coords2D.push_back(v.position.y);
+        coords2D.push_back(v.position.z);
     }
     file.close();
 
-    float heightRange = (maxZ - minZ > 0.0001f) ? (maxZ - minZ) : 1.0f;
+    // Elevation gradient based on Y
+    float heightRange = (maxY - minY > 0.0001f) ? (maxY - minY) : 1.0f;
     for (auto& v : mVertices) {
-        float t = (v.position.z - minZ) / heightRange; // 0.0 at lowest, 1.0 at highest
+        float t = (v.position.y - minY) / heightRange;
 
-        // 3-stop gradient: Lush Green (low) -> Rocky Brown (mid) -> Snow White (peak)
         if (t < 0.5f) {
             float subT = t / 0.5f;
             v.color = glm::mix(glm::vec3(0.15f, 0.55f, 0.15f), glm::vec3(0.55f, 0.40f, 0.25f), subT);

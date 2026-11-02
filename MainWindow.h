@@ -5,6 +5,8 @@
 #include "camera.h"
 #include <QTimer>
 #include <QObject>
+#include "BallPhysics.h"
+#include "gameobject.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -63,6 +65,10 @@ private:
     friend class Logger;
 
     QTimer* mUpdateTimer{nullptr};
+
+    GameObject* mBallObject{nullptr};
+    BallPhysics mBallPhysics;
+    GameObject* mTerrainObject{nullptr};
 
 };
 #endif // MAINWINDOW_H

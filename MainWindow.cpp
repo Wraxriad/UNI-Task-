@@ -62,6 +62,19 @@ MainWindow::MainWindow(QWidget *parent) :
 void MainWindow::updateFrame()
 {
     handleInput();
+
+    const float dt = 0.016f;
+
+    if (mBallObject && mTerrainObject) {
+        Mesh* mesh = mTerrainObject->getMesh();
+
+        // Pass the terrain's model matrix into update:
+        mBallPhysics.update(dt, mesh->getVertices(), mesh->getIndices(), mTerrainObject->getModelMatrix());
+
+        // Update ball visual position
+        mBallObject->setPosition(mBallPhysics.position);
+    }
+
     mVulkanWindow->requestUpdate();
 }
 
@@ -89,12 +102,68 @@ void MainWindow::start()
 
 void MainWindow::spawnTestObjects()
 {
-    GameObject* pointsObj = mVulkanWindow->spawnPointsObject("Castle_2_Points.txt");
-    if (pointsObj) {
-        pointsObj->setPosition(glm::vec3(13, -10, 0));
-        pointsObj->setScale(glm::vec3(1, 1, 1));
+    // 1. Spawn the terrain and set its location
+    mTerrainObject = mVulkanWindow->spawnPointsObject("Castle_2_Points.txt");
+    if (mTerrainObject) {
+        mTerrainObject->setPosition(glm::vec3(0.0f, -5.0f, 0.0f));
+        mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 1.0f));
+        mTerrainObject->setRotation(glm::vec3(0.0f, 0.0f, 0.0f));
+    }
 
-        pointsObj->setRotation(glm::vec3(-90.0f, 90.0f, 0.0f));
+    // 2. Spawn the ball
+    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(0.3f));
+
+    // 3. Find the valid triangle closest to the camera
+    if (mTerrainObject && !mTerrainObject->getMesh()->getIndices().empty()) {
+        const auto& indices = mTerrainObject->getMesh()->getIndices();
+        const auto& verts = mTerrainObject->getMesh()->getVertices();
+        glm::mat4 modelMat = mTerrainObject->getModelMatrix();
+
+        // Get camera's current horizontal position (XZ)
+        glm::vec3 camPos = mCamera ? mCamera->getPosition() : glm::vec3(0.0f, 0.5f, 3.0f);
+        glm::vec2 camXZ(camPos.x, camPos.z);
+
+        float minDistanceSq = std::numeric_limits<float>::max();
+        glm::vec3 bestBallPos(0.0f);
+        int bestTriIndex = -1;
+
+        mBallPhysics.radius = 0.3f;
+
+        // Iterate over all triangles to find the one closest to the camera
+        for (size_t i = 0; i < indices.size(); i += 3) {
+            glm::vec3 a = glm::vec3(modelMat * glm::vec4(verts[indices[i + 0]].position, 1.0f));
+            glm::vec3 b = glm::vec3(modelMat * glm::vec4(verts[indices[i + 1]].position, 1.0f));
+            glm::vec3 c = glm::vec3(modelMat * glm::vec4(verts[indices[i + 2]].position, 1.0f));
+
+            // Triangle center in world space
+            glm::vec3 triCenter = (a + b + c) / 3.0f;
+            glm::vec2 triCenterXZ(triCenter.x, triCenter.z);
+
+            float distSq = glm::dot(camXZ - triCenterXZ, camXZ - triCenterXZ);
+
+            if (distSq < minDistanceSq) {
+                minDistanceSq = distSq;
+                bestTriIndex = static_cast<int>(i / 3);
+
+                // Place ball directly at the center of the triangle + radius
+                bestBallPos = triCenter + glm::vec3(0.0f, mBallPhysics.radius, 0.0f);
+            }
+        }
+
+        // 4. Initialize physics and visual object
+        if (bestTriIndex != -1) {
+            mBallPhysics.position = bestBallPos;
+            mBallPhysics.velocity = glm::vec3(0.0f);
+            mBallPhysics.acceleration = glm::vec3(0.0f);
+            mBallPhysics.currentTriangleIndex = bestTriIndex;
+
+            mBallObject->setPosition(mBallPhysics.position);
+
+            LOGH("Spawned ball closest to camera at: (" +
+                 std::to_string(bestBallPos.x) + ", " +
+                 std::to_string(bestBallPos.y) + ", " +
+                 std::to_string(bestBallPos.z) + ")");
+        }
     }
 }
 
@@ -166,7 +235,7 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event) {
                               .arg(mCamera->mPitch, 0, 'f', 1);
 
 
-        LOGH(rotText.toStdString());
+       // LOGH(rotText.toStdString());
     }
 
     mMouseXlast = event->pos().x();

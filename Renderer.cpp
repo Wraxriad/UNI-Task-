@@ -1138,7 +1138,7 @@ bool Renderer::event(QEvent *event)
     if (event->type() == QEvent::UpdateRequest && isExposed())
     {
         drawFrame();
-        requestUpdate();    // Tells Qt to draw next frame
+       // requestUpdate();    // Tells Qt to draw next frame
         return true;
     }
 
@@ -1194,7 +1194,6 @@ GameObject* Renderer::spawnObject(
     LOGP("Attempting to spawn object with mesh: %s", meshFilename.c_str());
 
     Mesh* mesh = new Mesh(meshFilename);
-    mesh->makeObj();
 
     if (mesh->getVertices().empty()) {
         LOGE("Mesh has no vertices!");
