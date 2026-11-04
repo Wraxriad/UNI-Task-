@@ -20,27 +20,26 @@ public:
 
     float radius = 0.5f;
     float gravity = -9.81f;
-    float frictionCoeff = 0.05f; // Rolling resistance / friction
-    bool isRolling = true;       // Set false for pure sliding
-
+    float frictionCoeff = 0.05f;
+    bool isRolling = true;
     int currentTriangleIndex = -1;
 
-    // Spatial Grid variables for instant O(1) triangle lookups (eliminates lag)
+
     bool gridBuilt = false;
-    int gridResolution = 100; // 100x100 grid cells
+    int gridResolution = 100;
     glm::vec2 gridMin{0.0f}, gridMax{0.0f}, cellSize{1.0f};
     std::vector<std::vector<int>> gridCells;
 
-    // Helper: calculate normal of triangle (CCW order)
+
     static glm::vec3 calculateNormal(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c) {
         return glm::normalize(glm::cross(b - a, c - a));
     }
 
-    // Helper: 2D Barycentric coordinates on the XZ plane
+
     static glm::vec3 barycentric(glm::vec2 p, glm::vec2 a, glm::vec2 b, glm::vec2 c) {
         glm::vec2 v0 = b - a, v1 = c - a, v2 = p - a;
         float den = v0.x * v1.y - v1.x * v0.y;
-        if (std::abs(den) < 1e-6f) return glm::vec3(-1.0f); // Degenerate
+        if (std::abs(den) < 1e-6f) return glm::vec3(-1.0f);
 
         float v = (v2.x * v1.y - v1.x * v2.y) / den;
         float w = (v0.x * v2.y - v2.x * v0.y) / den;
@@ -48,7 +47,6 @@ public:
         return glm::vec3(u, v, w);
     }
 
-    // Helper: find the closest point on a 2D line segment (from p0 to p1)
     static glm::vec2 closestPointOnSegment(glm::vec2 p, glm::vec2 p0, glm::vec2 p1) {
         glm::vec2 v = p1 - p0;
         float lenSq = glm::dot(v, v);
@@ -57,7 +55,6 @@ public:
         return p0 + t * v;
     }
 
-    // Builds a fast 2D spatial grid over the terrain's local coordinates
     void buildSpatialGrid(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
         if (vertices.empty() || indices.empty()) return;
 
@@ -100,9 +97,7 @@ public:
         gridBuilt = true;
     }
 
-    // Searches only local triangles relevant to point localXZ
     int findTriangleLocal(glm::vec2 localXZ, const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
-        // 1. Check current triangle first (most frames, ball remains on the same triangle)
         if (currentTriangleIndex >= 0 && currentTriangleIndex * 3 + 2 < (int)indices.size()) {
             const glm::vec3& a = vertices[indices[currentTriangleIndex * 3 + 0]].position;
             const glm::vec3& b = vertices[indices[currentTriangleIndex * 3 + 1]].position;
@@ -114,7 +109,6 @@ public:
             }
         }
 
-        // 2. Check the specific cell in the grid
         int cellX = static_cast<int>((localXZ.x - gridMin.x) / cellSize.x);
         int cellZ = static_cast<int>((localXZ.y - gridMin.y) / cellSize.y);
 
@@ -131,10 +125,10 @@ public:
                 }
             }
         }
-        return -1; // Outside terrain
+        return -1;
     }
 
-    // Step physics forward in time by dt seconds
+
     void update(float dt,
                 const std::vector<Vertex>& vertices,
                 const std::vector<uint32_t>& indices,
@@ -147,7 +141,7 @@ public:
         glm::mat4 invModel = glm::inverse(terrainModelMatrix);
         glm::vec3 g(0.0f, gravity, 0.0f);
 
-        // If the ball has no triangle, locate it once
+
         if (currentTriangleIndex == -1) {
             glm::vec3 localPos = glm::vec3(invModel * glm::vec4(position, 1.0f));
             currentTriangleIndex = findTriangleLocal(glm::vec2(localPos.x, localPos.z), vertices, indices);
@@ -160,36 +154,35 @@ public:
             glm::vec3 c = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[triIdx + 2]].position, 1.0f));
 
             glm::vec3 normal = calculateNormal(a, b, c);
-            if (normal.y < 0.0f) normal = -normal; // Ensure normal points upward
+            if (normal.y < 0.0f) normal = -normal;
 
-            // Newton's 2nd Law on the triangle slope:
+
             glm::vec3 a_slide = g - glm::dot(g, normal) * normal;
             acceleration = isRolling ? (5.0f / 7.0f) * a_slide : a_slide;
 
             glm::vec3 pushOnSlope = inputForce - glm::dot(inputForce, normal) * normal;
             acceleration += pushOnSlope;
 
-            // Friction opposing velocity
+
             if (glm::length(velocity) > 1e-4f) {
                 acceleration -= frictionCoeff * std::abs(glm::dot(g, normal)) * glm::normalize(velocity);
             }
 
-            // Calculate prospective new velocity and position
+
             glm::vec3 newVelocity = velocity + acceleration * dt;
             newVelocity = newVelocity - glm::dot(newVelocity, normal) * normal;
             glm::vec3 newPosition = position + newVelocity * dt;
 
-            // Check if prospective position is still inside the terrain
             glm::vec3 candidateLocal = glm::vec3(invModel * glm::vec4(newPosition, 1.0f));
             int nextTri = findTriangleLocal(glm::vec2(candidateLocal.x, candidateLocal.z), vertices, indices);
 
             if (nextTri != -1) {
-                // Ball is safely on the terrain
+
                 currentTriangleIndex = nextTri;
                 velocity = newVelocity;
                 position = newPosition;
 
-                // Clamp height to the triangle surface + radius
+
                 size_t activeTri = currentTriangleIndex * 3;
                 glm::vec3 ta = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[activeTri + 0]].position, 1.0f));
                 glm::vec3 tb = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[activeTri + 1]].position, 1.0f));
@@ -203,7 +196,6 @@ public:
                 float surfaceY = bary.x * ta.y + bary.y * tb.y + bary.z * tc.y;
                 position.y = surfaceY + radius;
             } else {
-                // === STOP AT THE EDGE: PREVENT FALLING OFF ===
                 glm::vec2 p(position.x, position.z);
                 glm::vec2 e1 = closestPointOnSegment(p, glm::vec2(a.x, a.z), glm::vec2(b.x, b.z));
                 glm::vec2 e2 = closestPointOnSegment(p, glm::vec2(b.x, b.z), glm::vec2(c.x, c.z));
@@ -220,7 +212,6 @@ public:
                 position.x = edgePoint.x;
                 position.z = edgePoint.y;
 
-                // Kill movement completely so the ball stops
                 velocity = glm::vec3(0.0f);
                 acceleration = glm::vec3(0.0f);
             }

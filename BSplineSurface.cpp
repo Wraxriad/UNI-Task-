@@ -6,19 +6,17 @@
 #include <algorithm>
 #include <cmath>
 
-// Helper to create clamped knot vector: [0, 0, 0, 1, 2, ..., max, max, max]
+
 void BSplineSurface::initKnotVectors()
 {
     mu.clear();
     mv.clear();
 
-    // Knot vector U
     for (int i = 0; i <= d_u; i++) mu.push_back(0.0f);
     for (int i = 1; i < n_u - d_u; i++) mu.push_back(static_cast<float>(i));
     float maxU = static_cast<float>(n_u - d_u);
     for (int i = 0; i <= d_u; i++) mu.push_back(maxU);
 
-    // Knot vector V
     for (int i = 0; i <= d_v; i++) mv.push_back(0.0f);
     for (int i = 1; i < n_v - d_v; i++) mv.push_back(static_cast<float>(i));
     float maxV = static_cast<float>(n_v - d_v);
@@ -42,7 +40,6 @@ int BSplineSurface::findKnotInterval(const std::vector<float>& knots, int degree
     return mid;
 }
 
-// Listing 12.2 adapted for file input: Loads Castle_2_Points.txt into mc
 BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPointsU, int controlPointsV, float stepH)
     : n_u(controlPointsU), n_v(controlPointsV)
 {
@@ -55,8 +52,8 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
     }
 
     std::string line;
-    std::getline(file, line); // Skip header line 1
-    std::getline(file, line); // Skip header line 2
+    std::getline(file, line);
+    std::getline(file, line);
 
     bool firstPoint = true;
     glm::dvec3 offset(0.0);
@@ -80,7 +77,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
             firstPoint = false;
         }
 
-        // Match your coordinates: X is horizontal, Y is UP (height), Z is horizontal
         float x = static_cast<float>((rx - offset.x) * scale);
         float y = static_cast<float>((rz - offset.z) * scale);
         float z = static_cast<float>((ry - offset.y) * scale);
@@ -95,7 +91,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
 
     initKnotVectors();
 
-    // Bin the raw points into an n_u x n_v grid of control points
     mc.assign(n_u * n_v, glm::vec3(0.0f));
     std::vector<float> heightSums(n_u * n_v, 0.0f);
     std::vector<int> counts(n_u * n_v, 0);
@@ -112,7 +107,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
         counts[idx]++;
     }
 
-    // Assign X, Y (averaged height), and Z to control points mc
     float avgFallbackY = (minY + maxY) * 0.5f;
     for (int j = 0; j < n_v; j++) {
         for (int i = 0; i < n_u; i++) {
@@ -125,7 +119,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
         }
     }
 
-    // Fill in any empty holes by averaging neighboring control points
     for (int j = 0; j < n_v; j++) {
         for (int i = 0; i < n_u; i++) {
             int idx = j * n_u + i;
@@ -149,7 +142,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
         }
     }
 
-    // Build the smoothed biquadratic surface
     makeBiquadraticSurface(stepH);
 
     Logger::getInstance().logText("B-Spline smoothed terrain generated: " +
@@ -157,12 +149,10 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
                                       std::to_string(mIndices.size() / 3) + " triangles.", Logger::LogType::HIGHLIGHT);
 }
 
-// Listing 12.4: B-spline Basis Functions
 std::pair<glm::vec3, glm::vec3> BSplineSurface::B2(float tu, float tv, int my_u, int my_v)
 {
     glm::vec3 Bu(0.0f), Bv(0.0f);
 
-    // U direction
     float den11_u = mu[my_u + 1] - mu[my_u];
     float w11_u = (std::abs(den11_u) > 1e-6f) ? (tu - mu[my_u]) / den11_u : 0.0f;
     float den12_u = mu[my_u + 1] - mu[my_u - 1];
@@ -174,7 +164,6 @@ std::pair<glm::vec3, glm::vec3> BSplineSurface::B2(float tu, float tv, int my_u,
     Bu.y = w12_u * (1.0f - w11_u) + (1.0f - w22_u) * w11_u;
     Bu.z = w22_u * w11_u;
 
-    // V direction
     float den11_v = mv[my_v + 1] - mv[my_v];
     float w11_v = (std::abs(den11_v) > 1e-6f) ? (tv - mv[my_v]) / den11_v : 0.0f;
     float den12_v = mv[my_v + 1] - mv[my_v - 1];
@@ -189,7 +178,6 @@ std::pair<glm::vec3, glm::vec3> BSplineSurface::B2(float tu, float tv, int my_u,
     return {Bu, Bv};
 }
 
-// Listing 12.5: Evaluate Point (Weighted sum of control points)
 glm::vec3 BSplineSurface::evaluateBiquadratic(int my_u, int my_v, glm::vec3 bu, glm::vec3 bv)
 {
     glm::vec3 r(0.0f);
@@ -202,7 +190,6 @@ glm::vec3 BSplineSurface::evaluateBiquadratic(int my_u, int my_v, glm::vec3 bu, 
     return r;
 }
 
-// Listing 12.3: Generate regular grid of smoothed vertices and triangles
 void BSplineSurface::makeBiquadraticSurface(float h)
 {
     float maxKnotU = mu[n_u];
@@ -216,7 +203,6 @@ void BSplineSurface::makeBiquadraticSurface(float h)
 
     float minY = 1e9f, maxY = -1e9f;
 
-    // 1. Evaluate surface points
     for (int i = 0; i < nv; i++) {
         for (int j = 0; j < nu; j++) {
             float u = std::min(j * h, maxKnotU);
@@ -239,7 +225,6 @@ void BSplineSurface::makeBiquadraticSurface(float h)
         }
     }
 
-    // Elevation gradient coloring
     float heightRange = (maxY - minY > 1e-4f) ? (maxY - minY) : 1.0f;
     for (auto& vert : mVertices) {
         float t = (vert.position.y - minY) / heightRange;
@@ -252,7 +237,6 @@ void BSplineSurface::makeBiquadraticSurface(float h)
         }
     }
 
-    // 2. Triangulate the regular grid (Listing 12.3)
     for (int j = 0; j < nv - 1; j++) {
         for (int i = 0; i < nu - 1; i++) {
             uint32_t idx1 = j * nu + i;
@@ -260,12 +244,10 @@ void BSplineSurface::makeBiquadraticSurface(float h)
             uint32_t idx3 = (j + 1) * nu + (i + 1);
             uint32_t idx4 = (j + 1) * nu + i;
 
-            // Triangle 1 (1 -> 2 -> 4)
             mIndices.push_back(idx1);
             mIndices.push_back(idx2);
             mIndices.push_back(idx4);
 
-            // Triangle 2 (2 -> 3 -> 4)
             mIndices.push_back(idx2);
             mIndices.push_back(idx3);
             mIndices.push_back(idx4);
