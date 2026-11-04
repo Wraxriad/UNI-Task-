@@ -44,6 +44,7 @@ set(SOURCES
     stb_image.h
     delaunator.hpp
     BallPhysics.h
+    BSplineSurface.h BSplineSurface.cpp
 )
 
 # all shader and script files shown in IDE

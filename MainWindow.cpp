@@ -124,7 +124,7 @@ void MainWindow::start()
 void MainWindow::spawnTestObjects()
 {
     // 1. Spawn the terrain and set its location
-    mTerrainObject = mVulkanWindow->spawnPointsObject("Castle_2_Points.txt");
+    mTerrainObject = mVulkanWindow->spawnBSplineTerrain("Castle_2_Points.txt", 40);
     if (mTerrainObject) {
         mTerrainObject->setPosition(glm::vec3(0.0f, -5.0f, 0.0f));
         mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 1.0f));
@@ -132,10 +132,12 @@ void MainWindow::spawnTestObjects()
     }
 
     // 2. Spawn the ball
-    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(0.3f));
+    float ballSize = 5.0f;
+    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballSize));
 
     // 3. Find the valid triangle closest to the camera
     if (mTerrainObject && !mTerrainObject->getMesh()->getIndices().empty()) {
+        mBallPhysics.radius = ballSize;
         const auto& indices = mTerrainObject->getMesh()->getIndices();
         const auto& verts = mTerrainObject->getMesh()->getVertices();
         glm::mat4 modelMat = mTerrainObject->getModelMatrix();

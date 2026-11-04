@@ -20,6 +20,7 @@
 #include <cstdint>
 #include "Logger.h"
 #include "MainWindow.h"
+#include "BSplineSurface.h"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -1846,6 +1847,27 @@ GameObject* Renderer::spawnPointsObject(std::string filename) {
     Material* material = new Material();
     material -> pipeline = graphicsPipeline;
     material -> color = glm::vec4(1.0f, 1.0f, 0.0f, 1.0f);
+
+    GameObject* obj = new GameObject(mesh, material);
+    mGameObjects.push_back(obj);
+    return obj;
+}
+
+GameObject* Renderer::spawnBSplineTerrain(std::string filename, int numControlPoints) {
+    BSplineSurface bspline(filename, numControlPoints, numControlPoints, 0.05f);
+
+    if (bspline.getVertices().empty()) return nullptr;
+
+    Mesh* mesh = new Mesh("");
+    mesh->getVertices() = bspline.getVertices();
+    mesh->getIndices() = bspline.getIndices();
+
+    createMeshBuffers(mesh);
+    mAllMeshes.push_back(mesh);
+
+    Material* material = new Material();
+    material->pipeline = graphicsPipeline;
+    material->color = glm::vec4(1.0f);
 
     GameObject* obj = new GameObject(mesh, material);
     mGameObjects.push_back(obj);

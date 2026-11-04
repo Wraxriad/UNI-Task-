@@ -59,6 +59,8 @@ public:
     //new
     class GameObject * spawnPointsObject(std::string filename);
 
+    class GameObject* spawnBSplineTerrain(std::string filename, int numControlPoints = 30);
+
 protected:
     //Qt event handlers - called when requestUpdate(); is called
     void exposeEvent(QExposeEvent* event) override;

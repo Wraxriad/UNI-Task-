@@ -1,7 +1,7 @@
 Logger: deleted log file
 
 --------------------------------------------------------------
-2026-11-02 19:01:45
+2026-11-04 04:31:22
 Logger started
 
 Vulkan instance extension count: 20
@@ -65,15 +65,15 @@ allocate command buffers!
 create synchronization objects for frame 0
 create synchronization objects for frame 1
 create synchronization objects for frame 2
+B-Spline smoothed terrain generated: 579121 vertices, 1155200 triangles.
 ERROR: could not find OBJ: 
-Loaded 225435 points with elevation colors.
 Created mesh buffers for: 
 Attempting to spawn object with mesh: ball.obj
 Could not open MTL file: ball.mtl
 Loaded OBJ: ball.obj - Vertices: 2880, Indices: 2880
 Created mesh buffers for: ball.obj
 Spawned GameObject: ball.obj
-Spawned ball closest to camera at: (-0.023333, -4.702000, 2.446667)
+Spawned ball closest to camera at: (-0.007162, -4.273204, 2.973503)
 Start is called
 resizeEvent called
 resizeEvent called
@@ -87,6 +87,18 @@ Created image views!
 create framebuffer!
 create framebuffer!
 create framebuffer!
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (0.08, 0.50, 3.23)
+Input state - W:0 S:1 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, -0.06)
+New Camera Position: (2.35, 0.50, 4.16)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (3.99, 0.50, 5.29)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 Input state - W:0 S:0 A:0 D:0 RMB:1
@@ -94,35 +106,47 @@ RMB is pressed - movement enabled
 Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 CameraMovement before update: (0, 0, 0.06)
-New Camera Position: (0.02, 0.50, 3.80)
+New Camera Position: (4.59, 0.50, 4.98)
+Input state - W:1 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0.06)
+New Camera Position: (3.68, 0.50, 2.80)
+Input state - W:0 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0)
+New Camera Position: (2.87, 0.50, 1.16)
+Input state - W:0 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+Input state - W:1 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0.06)
+New Camera Position: (4.46, 0.50, -0.09)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (6.23, 0.50, -0.96)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (7.03, 0.50, -2.81)
+Input state - W:0 S:1 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, -0.06)
+New Camera Position: (8.00, 0.50, -4.65)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (8.25, 0.50, -6.99)
+Input state - W:0 S:1 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, -0.06)
+New Camera Position: (8.00, 0.50, -7.43)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-Input state - W:0 S:0 A:0 D:0 RMB:1
-RMB is pressed - movement enabled
-Input state - W:1 S:0 A:0 D:0 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, 0.06)
-New Camera Position: (1.14, 0.50, 3.89)
-Input state - W:1 S:0 A:0 D:1 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, 0.06)
-New Camera Position: (2.80, 0.50, 4.72)
-Input state - W:1 S:0 A:0 D:0 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, 0.06)
-New Camera Position: (4.48, 0.50, 5.43)
-Input state - W:1 S:0 A:0 D:1 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, 0.06)
-New Camera Position: (6.16, 0.50, 6.19)
-Input state - W:1 S:0 A:0 D:1 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, 0.06)
-New Camera Position: (8.13, 0.50, 7.75)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 Input state - W:0 S:0 A:0 D:0 RMB:1
