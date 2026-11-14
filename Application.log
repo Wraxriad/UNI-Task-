@@ -1,7 +1,7 @@
 Logger: deleted log file
 
 --------------------------------------------------------------
-2026-11-04 04:31:22
+2026-11-04 05:00:18
 Logger started
 
 Vulkan instance extension count: 20
@@ -87,18 +87,12 @@ Created image views!
 create framebuffer!
 create framebuffer!
 create framebuffer!
-Input state - W:0 S:1 A:0 D:0 RMB:1
+Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, -0.06)
-New Camera Position: (0.08, 0.50, 3.23)
-Input state - W:0 S:1 A:0 D:1 RMB:1
+Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, -0.06)
-New Camera Position: (2.35, 0.50, 4.16)
-Input state - W:0 S:1 A:0 D:0 RMB:1
+Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, -0.06)
-New Camera Position: (3.99, 0.50, 5.29)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 Input state - W:0 S:0 A:0 D:0 RMB:1
@@ -106,49 +100,155 @@ RMB is pressed - movement enabled
 Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 CameraMovement before update: (0, 0, 0.06)
-New Camera Position: (4.59, 0.50, 4.98)
-Input state - W:1 S:0 A:1 D:0 RMB:1
-RMB is pressed - movement enabled
-CameraMovement before update: (-0.06, 0, 0.06)
-New Camera Position: (3.68, 0.50, 2.80)
+New Camera Position: (0.59, 0.50, 3.83)
 Input state - W:0 S:0 A:1 D:0 RMB:1
 RMB is pressed - movement enabled
 CameraMovement before update: (-0.06, 0, 0)
-New Camera Position: (2.87, 0.50, 1.16)
+New Camera Position: (2.74, 0.50, 4.23)
+Input state - W:0 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0)
+New Camera Position: (4.27, 0.50, 5.13)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (4.65, 0.50, 5.28)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (6.41, 0.50, 4.95)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (8.15, 0.50, 5.26)
+Input state - W:0 S:1 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, -0.06)
+New Camera Position: (10.51, 0.50, 4.43)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (12.49, 0.50, 4.48)
+Input state - W:0 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0)
+New Camera Position: (13.33, 0.50, 5.55)
+Input state - W:1 S:0 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0.06)
+New Camera Position: (11.66, 0.50, 4.77)
+Input state - W:0 S:0 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0)
+New Camera Position: (11.40, 0.50, 2.50)
+Input state - W:0 S:1 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, -0.06)
+New Camera Position: (12.77, 0.50, 0.58)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
+Input state - W:0 S:0 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0)
+New Camera Position: (13.70, 0.50, 0.04)
+Input state - W:1 S:0 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0.06)
+New Camera Position: (11.48, 0.50, 0.11)
+Input state - W:0 S:1 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, -0.06)
+New Camera Position: (10.03, 0.50, 0.64)
+Input state - W:0 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (10.68, 0.50, 1.54)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (10.94, 0.50, 3.32)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (11.14, 0.50, 5.11)
 Input state - W:1 S:0 A:1 D:0 RMB:1
 RMB is pressed - movement enabled
 CameraMovement before update: (-0.06, 0, 0.06)
-New Camera Position: (4.46, 0.50, -0.09)
+New Camera Position: (11.58, 0.50, 6.87)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (12.34, 0.50, 8.65)
+Input state - W:1 S:0 A:0 D:1 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0.06)
+New Camera Position: (10.42, 0.50, 10.07)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-Input state - W:0 S:0 A:0 D:0 RMB:1
+Input state - W:0 S:0 A:1 D:0 RMB:0
+Keys pressed but RMB not held - movement disabled
+Input state - W:1 S:0 A:1 D:0 RMB:1
 RMB is pressed - movement enabled
-Input state - W:0 S:1 A:0 D:0 RMB:1
+CameraMovement before update: (-0.06, 0, 0.06)
+New Camera Position: (10.53, 0.50, 9.51)
+Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, -0.06)
-New Camera Position: (6.23, 0.50, -0.96)
-Input state - W:0 S:1 A:0 D:0 RMB:1
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (10.84, 0.50, 9.59)
+Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, -0.06)
-New Camera Position: (7.03, 0.50, -2.81)
-Input state - W:0 S:1 A:0 D:1 RMB:1
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (12.57, 0.50, 10.09)
+Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, -0.06)
-New Camera Position: (8.00, 0.50, -4.65)
-Input state - W:0 S:1 A:0 D:0 RMB:1
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (14.35, 0.50, 10.24)
+Input state - W:1 S:0 A:1 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0, 0, -0.06)
-New Camera Position: (8.25, 0.50, -6.99)
-Input state - W:0 S:1 A:0 D:1 RMB:1
+CameraMovement before update: (-0.06, 0, 0.06)
+New Camera Position: (15.90, 0.50, 8.34)
+Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-CameraMovement before update: (0.06, 0, -0.06)
-New Camera Position: (8.00, 0.50, -7.43)
-Input state - W:0 S:0 A:0 D:0 RMB:1
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (17.60, 0.50, 7.78)
+Input state - W:1 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
-Input state - W:0 S:0 A:0 D:0 RMB:1
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (19.05, 0.50, 6.73)
+Input state - W:1 S:0 A:0 D:1 RMB:1
 RMB is pressed - movement enabled
+CameraMovement before update: (0.06, 0, 0.06)
+New Camera Position: (21.56, 0.50, 6.74)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (24.00, 0.50, 6.50)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (25.02, 0.50, 5.02)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (26.02, 0.50, 3.52)
+Input state - W:0 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0)
+New Camera Position: (26.17, 0.50, 1.62)
+Input state - W:0 S:0 A:1 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (-0.06, 0, 0)
+New Camera Position: (24.91, 0.50, 0.33)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (25.74, 0.50, -1.60)
+Input state - W:1 S:0 A:0 D:0 RMB:1
+RMB is pressed - movement enabled
+CameraMovement before update: (0, 0, 0.06)
+New Camera Position: (27.20, 0.50, -2.65)
 Input state - W:0 S:0 A:0 D:0 RMB:1
 RMB is pressed - movement enabled
 resizeEvent called
