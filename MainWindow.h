@@ -70,5 +70,15 @@ private:
     BallPhysics mBallPhysics;
     GameObject* mTerrainObject{nullptr};
 
+    bool mIsDraggingBall{false};
+    glm::vec3 mDragPlanePoint{0.0f};
+    glm::vec3 mDragPlaneNormal{0.0f, 0.0f, 1.0f};
+    glm::vec3 mDragOffset{0.0f};
+    glm::vec3 mLastDragPos{0.0f};
+
+    glm::vec3 getMouseRay(int mouseX, int mouseY);
+    bool rayIntersectsSphere(const glm::vec3& rayOrigin, const glm::vec3& rayDir,
+                             const glm::vec3& sphereCenter, float radius);
+
 };
 #endif // MAINWINDOW_H

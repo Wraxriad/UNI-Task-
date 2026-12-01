@@ -93,6 +93,7 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
 
     mc.assign(n_u * n_v, glm::vec3(0.0f));
     std::vector<float> heightSums(n_u * n_v, 0.0f);
+    std::vector<float> maxHeights(n_u * n_v, -1e9f);
     std::vector<int> counts(n_u * n_v, 0);
 
     float rangeX = (maxX - minX > 1e-4f) ? (maxX - minX) : 1.0f;
@@ -104,6 +105,7 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
         int idx = vIdx * n_u + uIdx;
 
         heightSums[idx] += pt.y;
+        maxHeights[idx] = std::max(maxHeights[idx], pt.y);
         counts[idx]++;
     }
 
@@ -113,12 +115,17 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
             int idx = j * n_u + i;
             float worldX = minX + (static_cast<float>(i) / (n_u - 1)) * rangeX;
             float worldZ = minZ + (static_cast<float>(j) / (n_v - 1)) * rangeZ;
-            float worldY = (counts[idx] > 0) ? (heightSums[idx] / counts[idx]) : avgFallbackY;
+
+            // Blend 60% max height + 40% average to keep castle tops sharp
+            float worldY = avgFallbackY;
+            if (counts[idx] > 0) {
+                float avgY = heightSums[idx] / counts[idx];
+                worldY = glm::mix(avgY, maxHeights[idx], 0.6f);
+            }
 
             mc[idx] = glm::vec3(worldX, worldY, worldZ);
         }
     }
-
     for (int j = 0; j < n_v; j++) {
         for (int i = 0; i < n_u; i++) {
             int idx = j * n_u + i;

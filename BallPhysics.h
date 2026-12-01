@@ -18,23 +18,22 @@ public:
     glm::vec3 acceleration{0.0f};
     glm::vec3 inputForce{0.0f};
 
-    float radius = 0.5f;
+    float radius = 2.0f;
     float gravity = -9.81f;
     float frictionCoeff = 0.05f;
     bool isRolling = true;
+    bool isGrabbed = false;
+    bool isAirborne = false;
     int currentTriangleIndex = -1;
-
 
     bool gridBuilt = false;
     int gridResolution = 100;
     glm::vec2 gridMin{0.0f}, gridMax{0.0f}, cellSize{1.0f};
     std::vector<std::vector<int>> gridCells;
 
-
     static glm::vec3 calculateNormal(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c) {
         return glm::normalize(glm::cross(b - a, c - a));
     }
-
 
     static glm::vec3 barycentric(glm::vec2 p, glm::vec2 a, glm::vec2 b, glm::vec2 c) {
         glm::vec2 v0 = b - a, v1 = c - a, v2 = p - a;
@@ -45,14 +44,6 @@ public:
         float w = (v0.x * v2.y - v2.x * v0.y) / den;
         float u = 1.0f - v - w;
         return glm::vec3(u, v, w);
-    }
-
-    static glm::vec2 closestPointOnSegment(glm::vec2 p, glm::vec2 p0, glm::vec2 p1) {
-        glm::vec2 v = p1 - p0;
-        float lenSq = glm::dot(v, v);
-        if (lenSq < 1e-6f) return p0;
-        float t = std::clamp(glm::dot(p - p0, v) / lenSq, 0.0f, 1.0f);
-        return p0 + t * v;
     }
 
     void buildSpatialGrid(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
@@ -98,42 +89,62 @@ public:
     }
 
     int findTriangleLocal(glm::vec2 localXZ, const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
+        // 1. Fast path: check current triangle with edge tolerance
         if (currentTriangleIndex >= 0 && currentTriangleIndex * 3 + 2 < (int)indices.size()) {
             const glm::vec3& a = vertices[indices[currentTriangleIndex * 3 + 0]].position;
             const glm::vec3& b = vertices[indices[currentTriangleIndex * 3 + 1]].position;
             const glm::vec3& c = vertices[indices[currentTriangleIndex * 3 + 2]].position;
 
             glm::vec3 bary = barycentric(localXZ, glm::vec2(a.x, a.z), glm::vec2(b.x, b.z), glm::vec2(c.x, c.z));
-            if (bary.x >= 0.0f && bary.y >= 0.0f && bary.z >= 0.0f) {
+            if (bary.x >= -0.05f && bary.y >= -0.05f && bary.z >= -0.05f) {
                 return currentTriangleIndex;
             }
         }
 
-        int cellX = static_cast<int>((localXZ.x - gridMin.x) / cellSize.x);
-        int cellZ = static_cast<int>((localXZ.y - gridMin.y) / cellSize.y);
+        if (!gridBuilt) return -1;
 
-        if (cellX >= 0 && cellX < gridResolution && cellZ >= 0 && cellZ < gridResolution) {
-            const auto& cellTris = gridCells[cellZ * gridResolution + cellX];
-            for (int triIdx : cellTris) {
-                const glm::vec3& a = vertices[indices[triIdx * 3 + 0]].position;
-                const glm::vec3& b = vertices[indices[triIdx * 3 + 1]].position;
-                const glm::vec3& c = vertices[indices[triIdx * 3 + 2]].position;
+        int centerCellX = static_cast<int>((localXZ.x - gridMin.x) / cellSize.x);
+        int centerCellZ = static_cast<int>((localXZ.y - gridMin.y) / cellSize.y);
 
-                glm::vec3 bary = barycentric(localXZ, glm::vec2(a.x, a.z), glm::vec2(b.x, b.z), glm::vec2(c.x, c.z));
-                if (bary.x >= 0.0f && bary.y >= 0.0f && bary.z >= 0.0f) {
-                    return triIdx;
+        centerCellX = std::clamp(centerCellX, 0, gridResolution - 1);
+        centerCellZ = std::clamp(centerCellZ, 0, gridResolution - 1);
+
+        // 2. Search 3x3 neighbor cells so cell boundary rounding never misses
+        for (int dz = -1; dz <= 1; ++dz) {
+            int cz = centerCellZ + dz;
+            if (cz < 0 || cz >= gridResolution) continue;
+            for (int dx = -1; dx <= 1; ++dx) {
+                int cx = centerCellX + dx;
+                if (cx < 0 || cx >= gridResolution) continue;
+
+                const auto& cellTris = gridCells[cz * gridResolution + cx];
+                for (int triIdx : cellTris) {
+                    const glm::vec3& a = vertices[indices[triIdx * 3 + 0]].position;
+                    const glm::vec3& b = vertices[indices[triIdx * 3 + 1]].position;
+                    const glm::vec3& c = vertices[indices[triIdx * 3 + 2]].position;
+
+                    glm::vec3 bary = barycentric(localXZ, glm::vec2(a.x, a.z), glm::vec2(b.x, b.z), glm::vec2(c.x, c.z));
+                    if (bary.x >= -0.02f && bary.y >= -0.02f && bary.z >= -0.02f) {
+                        return triIdx;
+                    }
                 }
             }
         }
         return -1;
     }
 
-
     void update(float dt,
                 const std::vector<Vertex>& vertices,
                 const std::vector<uint32_t>& indices,
                 const glm::mat4& terrainModelMatrix)
     {
+        if (isGrabbed) {
+            velocity = glm::vec3(0.0f);
+            acceleration = glm::vec3(0.0f);
+            currentTriangleIndex = -1;
+            return;
+        }
+
         if (!gridBuilt) {
             buildSpatialGrid(vertices, indices);
         }
@@ -141,12 +152,46 @@ public:
         glm::mat4 invModel = glm::inverse(terrainModelMatrix);
         glm::vec3 g(0.0f, gravity, 0.0f);
 
+        // === AIRBORNE / DROPPING PHYSICS ===
+        if (isAirborne || currentTriangleIndex == -1) {
+            velocity += g * dt;
+            position += velocity * dt;
 
-        if (currentTriangleIndex == -1) {
             glm::vec3 localPos = glm::vec3(invModel * glm::vec4(position, 1.0f));
-            currentTriangleIndex = findTriangleLocal(glm::vec2(localPos.x, localPos.z), vertices, indices);
+            int tri = findTriangleLocal(glm::vec2(localPos.x, localPos.z), vertices, indices);
+
+            if (tri != -1) {
+                const glm::vec3& a = vertices[indices[tri * 3 + 0]].position;
+                const glm::vec3& b = vertices[indices[tri * 3 + 1]].position;
+                const glm::vec3& c = vertices[indices[tri * 3 + 2]].position;
+
+                glm::vec3 bary = barycentric(glm::vec2(localPos.x, localPos.z),
+                                             glm::vec2(a.x, a.z),
+                                             glm::vec2(b.x, b.z),
+                                             glm::vec2(c.x, c.z));
+                // Clamp weights to prevent negative extrapolation
+                bary.x = std::max(0.0f, bary.x);
+                bary.y = std::max(0.0f, bary.y);
+                bary.z = std::max(0.0f, bary.z);
+                float sum = bary.x + bary.y + bary.z;
+                if (sum > 1e-5f) bary /= sum;
+
+                float localY = bary.x * a.y + bary.y * b.y + bary.z * c.y;
+                glm::vec3 worldGround = glm::vec3(terrainModelMatrix * glm::vec4(localPos.x, localY, localPos.z, 1.0f));
+                float surfaceY = worldGround.y;
+
+                // When ball reaches ground surface:
+                if (position.y <= surfaceY + radius) {
+                    position.y = surfaceY + radius;
+                    velocity.y = 0.0f;
+                    isAirborne = false;
+                    currentTriangleIndex = tri;
+                }
+            }
+            return;
         }
 
+        // === ROLLING ON TERRAIN ===
         if (currentTriangleIndex != -1) {
             size_t triIdx = currentTriangleIndex * 3;
             glm::vec3 a = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[triIdx + 0]].position, 1.0f));
@@ -156,18 +201,15 @@ public:
             glm::vec3 normal = calculateNormal(a, b, c);
             if (normal.y < 0.0f) normal = -normal;
 
-
             glm::vec3 a_slide = g - glm::dot(g, normal) * normal;
             acceleration = isRolling ? (5.0f / 7.0f) * a_slide : a_slide;
 
             glm::vec3 pushOnSlope = inputForce - glm::dot(inputForce, normal) * normal;
             acceleration += pushOnSlope;
 
-
             if (glm::length(velocity) > 1e-4f) {
                 acceleration -= frictionCoeff * std::abs(glm::dot(g, normal)) * glm::normalize(velocity);
             }
-
 
             glm::vec3 newVelocity = velocity + acceleration * dt;
             newVelocity = newVelocity - glm::dot(newVelocity, normal) * normal;
@@ -177,43 +219,32 @@ public:
             int nextTri = findTriangleLocal(glm::vec2(candidateLocal.x, candidateLocal.z), vertices, indices);
 
             if (nextTri != -1) {
-
                 currentTriangleIndex = nextTri;
                 velocity = newVelocity;
                 position = newPosition;
 
+                const glm::vec3& aLocal = vertices[indices[currentTriangleIndex * 3 + 0]].position;
+                const glm::vec3& bLocal = vertices[indices[currentTriangleIndex * 3 + 1]].position;
+                const glm::vec3& cLocal = vertices[indices[currentTriangleIndex * 3 + 2]].position;
 
-                size_t activeTri = currentTriangleIndex * 3;
-                glm::vec3 ta = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[activeTri + 0]].position, 1.0f));
-                glm::vec3 tb = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[activeTri + 1]].position, 1.0f));
-                glm::vec3 tc = glm::vec3(terrainModelMatrix * glm::vec4(vertices[indices[activeTri + 2]].position, 1.0f));
+                glm::vec3 bary = barycentric(glm::vec2(candidateLocal.x, candidateLocal.z),
+                                             glm::vec2(aLocal.x, aLocal.z),
+                                             glm::vec2(bLocal.x, bLocal.z),
+                                             glm::vec2(cLocal.x, cLocal.z));
+                bary.x = std::max(0.0f, bary.x);
+                bary.y = std::max(0.0f, bary.y);
+                bary.z = std::max(0.0f, bary.z);
+                float sum = bary.x + bary.y + bary.z;
+                if (sum > 1e-5f) bary /= sum;
 
-                glm::vec3 bary = barycentric(glm::vec2(position.x, position.z),
-                                             glm::vec2(ta.x, ta.z),
-                                             glm::vec2(tb.x, tb.z),
-                                             glm::vec2(tc.x, tc.z));
-
-                float surfaceY = bary.x * ta.y + bary.y * tb.y + bary.z * tc.y;
-                position.y = surfaceY + radius;
+                float localY = bary.x * aLocal.y + bary.y * bLocal.y + bary.z * cLocal.y;
+                glm::vec3 worldGround = glm::vec3(terrainModelMatrix * glm::vec4(candidateLocal.x, localY, candidateLocal.z, 1.0f));
+                position.y = worldGround.y + radius;
             } else {
-                glm::vec2 p(position.x, position.z);
-                glm::vec2 e1 = closestPointOnSegment(p, glm::vec2(a.x, a.z), glm::vec2(b.x, b.z));
-                glm::vec2 e2 = closestPointOnSegment(p, glm::vec2(b.x, b.z), glm::vec2(c.x, c.z));
-                glm::vec2 e3 = closestPointOnSegment(p, glm::vec2(c.x, c.z), glm::vec2(a.x, a.z));
-
-                float d1 = glm::distance(p, e1);
-                float d2 = glm::distance(p, e2);
-                float d3 = glm::distance(p, e3);
-
-                glm::vec2 edgePoint = e1;
-                if (d2 < d1 && d2 < d3) edgePoint = e2;
-                else if (d3 < d1 && d3 < d2) edgePoint = e3;
-
-                position.x = edgePoint.x;
-                position.z = edgePoint.y;
-
-                velocity = glm::vec3(0.0f);
-                acceleration = glm::vec3(0.0f);
+                isAirborne = true;
+                currentTriangleIndex = -1;
+                velocity = newVelocity;
+                position = newPosition;
             }
         }
     }

@@ -1854,7 +1854,8 @@ GameObject* Renderer::spawnPointsObject(std::string filename) {
 }
 
 GameObject* Renderer::spawnBSplineTerrain(std::string filename, int numControlPoints) {
-    BSplineSurface bspline(filename, numControlPoints, numControlPoints, 0.05f);
+    float stepH = (numControlPoints > 80) ? 0.2f : 0.05f;
+    BSplineSurface bspline(filename, numControlPoints, numControlPoints, stepH);
 
     if (bspline.getVertices().empty()) return nullptr;
 

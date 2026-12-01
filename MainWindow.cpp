@@ -123,66 +123,73 @@ void MainWindow::start()
 
 void MainWindow::spawnTestObjects()
 {
-    // 1. Spawn the terrain and set its location
-    mTerrainObject = mVulkanWindow->spawnBSplineTerrain("Castle_2_Points.txt", 40);
+    // 1. Spawn terrain
+    mTerrainObject = mVulkanWindow->spawnBSplineTerrain("Castle_2_Points.txt", 30);
     if (mTerrainObject) {
-        mTerrainObject->setPosition(glm::vec3(0.0f, -5.0f, 0.0f));
-        mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 1.0f));
+        mTerrainObject->setPosition(glm::vec3(0.0f, -10.0f, 0.0f));
+        mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 0.3f));
         mTerrainObject->setRotation(glm::vec3(0.0f, 0.0f, 0.0f));
     }
 
     // 2. Spawn the ball
-    float ballSize = 5.0f;
-    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballSize));
+    float ballRadius = 2.0f;
+    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballRadius));
+    mBallPhysics.radius = ballRadius;
 
-    // 3. Find the valid triangle closest to the camera
+    // 3. Find the center of the terrain map
     if (mTerrainObject && !mTerrainObject->getMesh()->getIndices().empty()) {
-        mBallPhysics.radius = ballSize;
         const auto& indices = mTerrainObject->getMesh()->getIndices();
         const auto& verts = mTerrainObject->getMesh()->getVertices();
         glm::mat4 modelMat = mTerrainObject->getModelMatrix();
 
-        // Get camera's current horizontal position (XZ)
-        glm::vec3 camPos = mCamera ? mCamera->getPosition() : glm::vec3(0.0f, 0.5f, 3.0f);
-        glm::vec2 camXZ(camPos.x, camPos.z);
+        // Find the bounding box (Min & Max XZ) of the terrain in world space
+        glm::vec2 minXZ(1e9f);
+        glm::vec2 maxXZ(-1e9f);
 
+        for (const auto& v : verts) {
+            glm::vec3 worldPos = glm::vec3(modelMat * glm::vec4(v.position, 1.0f));
+            minXZ.x = std::min(minXZ.x, worldPos.x);
+            minXZ.y = std::min(minXZ.y, worldPos.z);
+            maxXZ.x = std::max(maxXZ.x, worldPos.x);
+            maxXZ.y = std::max(maxXZ.y, worldPos.z);
+        }
+
+        // Geometric center of the map
+        glm::vec2 mapCenterXZ = (minXZ + maxXZ) * 0.5f;
+
+        // Find the triangle whose center is closest to the map center
         float minDistanceSq = std::numeric_limits<float>::max();
         glm::vec3 bestBallPos(0.0f);
         int bestTriIndex = -1;
 
-        mBallPhysics.radius = 0.3f;
-
-        // Iterate over all triangles to find the one closest to the camera
         for (size_t i = 0; i < indices.size(); i += 3) {
             glm::vec3 a = glm::vec3(modelMat * glm::vec4(verts[indices[i + 0]].position, 1.0f));
             glm::vec3 b = glm::vec3(modelMat * glm::vec4(verts[indices[i + 1]].position, 1.0f));
             glm::vec3 c = glm::vec3(modelMat * glm::vec4(verts[indices[i + 2]].position, 1.0f));
 
-            // Triangle center in world space
             glm::vec3 triCenter = (a + b + c) / 3.0f;
             glm::vec2 triCenterXZ(triCenter.x, triCenter.z);
 
-            float distSq = glm::dot(camXZ - triCenterXZ, camXZ - triCenterXZ);
-
+            float distSq = glm::dot(mapCenterXZ - triCenterXZ, mapCenterXZ - triCenterXZ);
             if (distSq < minDistanceSq) {
                 minDistanceSq = distSq;
                 bestTriIndex = static_cast<int>(i / 3);
-
-                // Place ball directly at the center of the triangle + radius
+                // Place ball directly on top of the triangle surface
                 bestBallPos = triCenter + glm::vec3(0.0f, mBallPhysics.radius, 0.0f);
             }
         }
 
-        // 4. Initialize physics and visual object
+        // 4. Initialize physics and visual object at the center
         if (bestTriIndex != -1) {
             mBallPhysics.position = bestBallPos;
             mBallPhysics.velocity = glm::vec3(0.0f);
             mBallPhysics.acceleration = glm::vec3(0.0f);
             mBallPhysics.currentTriangleIndex = bestTriIndex;
+            mBallPhysics.isAirborne = false;
 
             mBallObject->setPosition(mBallPhysics.position);
 
-            LOGH("Spawned ball closest to camera at: (" +
+            LOGH("Spawned ball in the middle of the map at: (" +
                  std::to_string(bestBallPos.x) + ", " +
                  std::to_string(bestBallPos.y) + ", " +
                  std::to_string(bestBallPos.z) + ")");
@@ -223,36 +230,105 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Right) mInput.Right = false;
 }
 
-void MainWindow::mousePressEvent(QMouseEvent *event) {
+glm::vec3 MainWindow::getMouseRay(int mouseX, int mouseY)
+{
+    float width  = static_cast<float>(mVulkanWindow->width());
+    float height = static_cast<float>(mVulkanWindow->height());
+
+    // In Vulkan NDC: Y is -1 at top, +1 at bottom
+    float x = (2.0f * mouseX) / width - 1.0f;
+    float y = (2.0f * mouseY) / height - 1.0f;
+
+    glm::mat4 view = mCamera->getViewMatrix();
+    glm::mat4 proj = glm::perspective(glm::radians(45.0f), width / height, 0.2f, 2000.0f);
+    proj[1][1] *= -1; // Match Vulkan clipping
+
+    glm::mat4 invVP = glm::inverse(proj * view);
+
+    // Unproject near point (z = 0) and far point (z = 1)
+    glm::vec4 nearPoint = invVP * glm::vec4(x, y, 0.0f, 1.0f);
+    nearPoint /= nearPoint.w;
+
+    glm::vec4 farPoint = invVP * glm::vec4(x, y, 1.0f, 1.0f);
+    farPoint /= farPoint.w;
+
+    return glm::normalize(glm::vec3(farPoint - nearPoint));
+}
+
+bool MainWindow::rayIntersectsSphere(const glm::vec3& rayOrigin, const glm::vec3& rayDir,
+                                     const glm::vec3& sphereCenter, float radius)
+{
+    glm::vec3 oc = rayOrigin - sphereCenter;
+    float b = glm::dot(oc, rayDir);
+    float c = glm::dot(oc, oc) - radius * radius;
+    float discriminant = b * b - c;
+    if (discriminant < 0.0f) return false;
+
+    float sqrtDisc = std::sqrt(discriminant);
+    float t1 = -b - sqrtDisc;
+    float t2 = -b + sqrtDisc;
+    return (t1 > 0.0f || t2 > 0.0f);
+}
+
+void MainWindow::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton && mBallObject) {
+        glm::vec3 rayOrigin = mCamera->getPosition();
+        glm::vec3 rayDir = getMouseRay(event->pos().x(), event->pos().y());
+
+        // Generous pickup tolerance (1.2x radius)
+        if (rayIntersectsSphere(rayOrigin, rayDir, mBallPhysics.position, mBallPhysics.radius * 1.2f)) {
+            mIsDraggingBall = true;
+            mBallPhysics.isGrabbed = true;
+            mBallPhysics.isAirborne = true;
+            mBallPhysics.currentTriangleIndex = -1;
+
+            // Define a plane perpendicular to camera forward passing through the ball
+            mDragPlaneNormal = -mCamera->mForward;
+            mDragPlanePoint  = mBallPhysics.position;
+
+            // Calculate grab offset so the ball does not jump to ray center
+            float denom = glm::dot(rayDir, mDragPlaneNormal);
+            if (std::abs(denom) > 1e-5f) {
+                float t = glm::dot(mDragPlanePoint - rayOrigin, mDragPlaneNormal) / denom;
+                glm::vec3 hitPoint = rayOrigin + rayDir * t;
+                mDragOffset = mBallPhysics.position - hitPoint;
+            } else {
+                mDragOffset = glm::vec3(0.0f);
+            }
+
+            mLastDragPos = mBallPhysics.position;
+            LOGH("Grabbed Ball!");
+            return;
+        }
+    }
+
     if (event->button() == Qt::RightButton) {
         mInput.RMB = true;
         mMouseXlast = event->pos().x();
         mMouseYlast = event->pos().y();
     }
+}
 
-    if (event->button() == Qt::MiddleButton) {
-        mInput.MMB = true;
+void MainWindow::mouseMoveEvent(QMouseEvent *event)
+{
+    if (mIsDraggingBall && mBallObject) {
+        glm::vec3 rayOrigin = mCamera->getPosition();
+        glm::vec3 rayDir = getMouseRay(event->pos().x(), event->pos().y());
 
-        // RESET LOGIC:
-        mCameraSpeed = mDefaultCameraSpeed;
-
-        float multiplier = mCameraSpeed / mDefaultCameraSpeed;
-
-        QString resetText = QString("Camera Speed reset to default: %1x (%2)")
-                                .arg(double(multiplier), 0, 'f', 1)
-                                .arg(double(mCameraSpeed), 0, 'f', 6);
-
-        LOGH(resetText.toStdString());
+        float denom = glm::dot(rayDir, mDragPlaneNormal);
+        if (std::abs(denom) > 1e-5f) {
+            float t = glm::dot(mDragPlanePoint - rayOrigin, mDragPlaneNormal) / denom;
+            if (t > 0.0f) {
+                glm::vec3 hitPoint = rayOrigin + rayDir * t + mDragOffset;
+                mLastDragPos = mBallPhysics.position;
+                mBallPhysics.position = hitPoint;
+                mBallObject->setPosition(hitPoint);
+            }
+        }
+        return;
     }
-}
 
-void MainWindow::mouseReleaseEvent(QMouseEvent *event) {
-    if (event->button() == Qt::RightButton) mInput.RMB = false;
-
-    if (event->button() == Qt::MiddleButton) mInput.MMB = false;
-}
-
-void MainWindow::mouseMoveEvent(QMouseEvent *event) {
     if (mInput.RMB) {
         int deltaX = event->pos().x() - mMouseXlast;
         int deltaY = event->pos().y() - mMouseYlast;
@@ -260,58 +336,61 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event) {
         mCamera->mYaw   -= deltaX * mCameraRotationSpeed;
         mCamera->mPitch -= deltaY * mCameraRotationSpeed;
 
-
         if (mCamera->mPitch > 89.0f)  mCamera->mPitch = 89.0f;
         if (mCamera->mPitch < -89.0f) mCamera->mPitch = -89.0f;
-
-
-        QString rotText = QString("Camera Rot: [Yaw: %1, Pitch: %2]")
-                              .arg(mCamera->mYaw, 0, 'f', 1)
-                              .arg(mCamera->mPitch, 0, 'f', 1);
-
-
-       // LOGH(rotText.toStdString());
     }
 
     mMouseXlast = event->pos().x();
     mMouseYlast = event->pos().y();
 }
 
+void MainWindow::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton && mIsDraggingBall) {
+        mIsDraggingBall = false;
+        mBallPhysics.isGrabbed = false;
+        mBallPhysics.isAirborne = true;
+        mBallPhysics.currentTriangleIndex = -1;
+
+        // Give the ball throw momentum based on recent drag movement
+        glm::vec3 throwVel = (mBallPhysics.position - mLastDragPos) / 0.016f;
+        if (glm::length(throwVel) > 25.0f) {
+            throwVel = glm::normalize(throwVel) * 25.0f;
+        }
+        mBallPhysics.velocity = throwVel;
+
+        LOGH("Dropped Ball!");
+    }
+
+    if (event->button() == Qt::RightButton) mInput.RMB = false;
+}
+
 void MainWindow::wheelEvent(QWheelEvent *event)
 {
     QPoint numDegrees = event->angleDelta() / 8;
 
-    if (mInput.RMB)
-    {
+    // Push/pull the ball closer/further in the air when dragging
+    if (mIsDraggingBall) {
+        float step = (numDegrees.y() > 0) ? 1.5f : -1.5f;
+        glm::vec3 forward = glm::normalize(mCamera->mForward);
+        mDragPlanePoint += forward * step;
+        mBallPhysics.position += forward * step;
+        mBallObject->setPosition(mBallPhysics.position);
+        event->accept();
+        return;
+    }
 
+    if (mInput.RMB) {
         float speedStep = mDefaultCameraSpeed * 0.3f;
-
-        if (numDegrees.y() > 0)
-        {
+        if (numDegrees.y() > 0) {
             mCameraSpeed += speedStep;
-
-
             if (mCameraSpeed > (mDefaultCameraSpeed * 20.0f))
                 mCameraSpeed = mDefaultCameraSpeed * 20.0f;
-        }
-        else if (numDegrees.y() < 0)
-        {
+        } else if (numDegrees.y() < 0) {
             mCameraSpeed -= speedStep;
-
-
             if (mCameraSpeed < (mDefaultCameraSpeed * 0.1f))
                 mCameraSpeed = mDefaultCameraSpeed * 0.1f;
         }
-
-        // Calculate the multiplier (Current / Default)
-        float multiplier = mCameraSpeed / mDefaultCameraSpeed;
-
-        // Create the formatted string
-        QString speedText = QString("Camera Speed updated: %1x (%2)")
-                                .arg(double(multiplier), 0, 'f', 1)
-                                .arg(double(mCameraSpeed), 0, 'f', 6);
-
-        LOGH(speedText.toStdString());
     }
     event->accept();
 }
@@ -441,4 +520,5 @@ void MainWindow::on_actionLog_to_File_toggled(bool arg)
 {
     mLogger.setLogToFile( arg );
 }
+
 
