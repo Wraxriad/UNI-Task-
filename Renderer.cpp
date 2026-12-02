@@ -1859,6 +1859,9 @@ GameObject* Renderer::spawnBSplineTerrain(std::string filename, int numControlPo
 
     if (bspline.getVertices().empty()) return nullptr;
 
+    mTerrainFrictionZoneCenter = bspline.getFrictionZoneCenter();
+    mTerrainFrictionZoneRadius = bspline.getFrictionZoneRadius();
+
     Mesh* mesh = new Mesh("");
     mesh->getVertices() = bspline.getVertices();
     mesh->getIndices() = bspline.getIndices();

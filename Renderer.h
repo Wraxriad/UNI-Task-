@@ -61,6 +61,9 @@ public:
 
     class GameObject* spawnBSplineTerrain(std::string filename, int numControlPoints = 30);
 
+    glm::vec2 getTerrainFrictionZoneCenter() const { return mTerrainFrictionZoneCenter; }
+    float getTerrainFrictionZoneRadius() const { return mTerrainFrictionZoneRadius; }
+
 protected:
     //Qt event handlers - called when requestUpdate(); is called
     void exposeEvent(QExposeEvent* event) override;
@@ -88,6 +91,8 @@ private:
 
     VkClearValue mClearColor = {{{0.05f, 0.05f, 0.05f, 1.0f}}};
 
+    glm::vec2 mTerrainFrictionZoneCenter{0.0f};
+    float mTerrainFrictionZoneRadius{0.0f};
 
     VkInstance instance;
     VkDebugUtilsMessengerEXT debugMessenger;

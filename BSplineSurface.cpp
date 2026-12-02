@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 
-
 void BSplineSurface::initKnotVectors()
 {
     mu.clear();
@@ -116,7 +115,6 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
             float worldX = minX + (static_cast<float>(i) / (n_u - 1)) * rangeX;
             float worldZ = minZ + (static_cast<float>(j) / (n_v - 1)) * rangeZ;
 
-            // Blend 60% max height + 40% average to keep castle tops sharp
             float worldY = avgFallbackY;
             if (counts[idx] > 0) {
                 float avgY = heightSums[idx] / counts[idx];
@@ -148,6 +146,12 @@ BSplineSurface::BSplineSurface(const std::string& pointsFileName, int controlPoi
             }
         }
     }
+
+    // === DEFINE FRICTION ZONE BEFORE BUILDING THE MESH ===
+    float centerX = (minX + maxX) * 0.5f;
+    float centerZ = (minZ + maxZ) * 0.5f;
+    mFrictionZoneCenter = glm::vec2(centerX + rangeX * 0.12f, centerZ + rangeZ * 0.12f);
+    mFrictionZoneRadius = std::min(rangeX, rangeZ) * 0.16f;
 
     makeBiquadraticSurface(stepH);
 
@@ -241,6 +245,17 @@ void BSplineSurface::makeBiquadraticSurface(float h)
         } else {
             float subT = (t - 0.5f) / 0.5f;
             vert.color = glm::mix(glm::vec3(0.55f, 0.40f, 0.25f), glm::vec3(0.95f, 0.95f, 1.0f), subT);
+        }
+
+        // === COLOR THE FRICTION ZONE BLUE ===
+        float distToZone = glm::distance(glm::vec2(vert.position.x, vert.position.z), mFrictionZoneCenter);
+        if (distToZone <= mFrictionZoneRadius) {
+            float blend = glm::clamp((mFrictionZoneRadius - distToZone) / (mFrictionZoneRadius * 0.25f), 0.0f, 1.0f);
+            // Deep royal blue ring with a bright glowing blue center
+            glm::vec3 zoneColor = (distToZone > mFrictionZoneRadius * 0.85f)
+                                      ? glm::vec3(0.0f, 0.10f, 0.80f)
+                                      : glm::vec3(0.0f, 0.45f, 1.00f);
+            vert.color = glm::mix(vert.color, zoneColor, blend * 0.98f);
         }
     }
 

@@ -32,9 +32,15 @@ private:
 
     void makeBiquadraticSurface(float h = 0.05f);
 
+    glm::vec2 mFrictionZoneCenter{0.0f};
+    float mFrictionZoneRadius{0.0f};
+
 public:
     BSplineSurface(const std::string& pointsFileName, int controlPointsU = 30, int controlPointsV = 30, float stepH = 0.05f);
 
     const std::vector<Vertex>& getVertices() const { return mVertices; }
     const std::vector<uint32_t>& getIndices() const { return mIndices; }
+
+    glm::vec2 getFrictionZoneCenter() const { return mFrictionZoneCenter; }
+    float getFrictionZoneRadius() const { return mFrictionZoneRadius; }
 };

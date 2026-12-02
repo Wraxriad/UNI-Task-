@@ -123,26 +123,34 @@ void MainWindow::start()
 
 void MainWindow::spawnTestObjects()
 {
-    // 1. Spawn terrain
     mTerrainObject = mVulkanWindow->spawnBSplineTerrain("Castle_2_Points.txt", 30);
     if (mTerrainObject) {
         mTerrainObject->setPosition(glm::vec3(0.0f, -10.0f, 0.0f));
         mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 0.3f));
         mTerrainObject->setRotation(glm::vec3(0.0f, 0.0f, 0.0f));
+
+        mBallPhysics.frictionZoneCenter = mVulkanWindow->getTerrainFrictionZoneCenter();
+        mBallPhysics.frictionZoneRadius = mVulkanWindow->getTerrainFrictionZoneRadius();
+        mBallPhysics.frictionZoneCoeff  = 0.40f;
     }
 
-    // 2. Spawn the ball
-    float ballRadius = 2.0f;
-    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballRadius));
-    mBallPhysics.radius = ballRadius;
+    float ballVisualScale = 5.0f; // Visual size of the ball
+    mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballVisualScale));
 
-    // 3. Find the center of the terrain map
+    float maxVertexRadius = 0.0f;
+    if (mBallObject && mBallObject->getMesh() && !mBallObject->getMesh()->getVertices().empty()) {
+        for (const auto& v : mBallObject->getMesh()->getVertices()) {
+            maxVertexRadius = std::max(maxVertexRadius, std::abs(v.position.y));
+        }
+    }
+
+    mBallPhysics.radius = (maxVertexRadius > 1e-4f) ? (maxVertexRadius * ballVisualScale) : 0.3f;
+
     if (mTerrainObject && !mTerrainObject->getMesh()->getIndices().empty()) {
         const auto& indices = mTerrainObject->getMesh()->getIndices();
         const auto& verts = mTerrainObject->getMesh()->getVertices();
         glm::mat4 modelMat = mTerrainObject->getModelMatrix();
 
-        // Find the bounding box (Min & Max XZ) of the terrain in world space
         glm::vec2 minXZ(1e9f);
         glm::vec2 maxXZ(-1e9f);
 
@@ -154,10 +162,8 @@ void MainWindow::spawnTestObjects()
             maxXZ.y = std::max(maxXZ.y, worldPos.z);
         }
 
-        // Geometric center of the map
         glm::vec2 mapCenterXZ = (minXZ + maxXZ) * 0.5f;
 
-        // Find the triangle whose center is closest to the map center
         float minDistanceSq = std::numeric_limits<float>::max();
         glm::vec3 bestBallPos(0.0f);
         int bestTriIndex = -1;
@@ -174,12 +180,10 @@ void MainWindow::spawnTestObjects()
             if (distSq < minDistanceSq) {
                 minDistanceSq = distSq;
                 bestTriIndex = static_cast<int>(i / 3);
-                // Place ball directly on top of the triangle surface
                 bestBallPos = triCenter + glm::vec3(0.0f, mBallPhysics.radius, 0.0f);
             }
         }
 
-        // 4. Initialize physics and visual object at the center
         if (bestTriIndex != -1) {
             mBallPhysics.position = bestBallPos;
             mBallPhysics.velocity = glm::vec3(0.0f);
@@ -188,11 +192,6 @@ void MainWindow::spawnTestObjects()
             mBallPhysics.isAirborne = false;
 
             mBallObject->setPosition(mBallPhysics.position);
-
-            LOGH("Spawned ball in the middle of the map at: (" +
-                 std::to_string(bestBallPos.x) + ", " +
-                 std::to_string(bestBallPos.y) + ", " +
-                 std::to_string(bestBallPos.z) + ")");
         }
     }
 }
@@ -235,17 +234,17 @@ glm::vec3 MainWindow::getMouseRay(int mouseX, int mouseY)
     float width  = static_cast<float>(mVulkanWindow->width());
     float height = static_cast<float>(mVulkanWindow->height());
 
-    // In Vulkan NDC: Y is -1 at top, +1 at bottom
+
     float x = (2.0f * mouseX) / width - 1.0f;
     float y = (2.0f * mouseY) / height - 1.0f;
 
     glm::mat4 view = mCamera->getViewMatrix();
     glm::mat4 proj = glm::perspective(glm::radians(45.0f), width / height, 0.2f, 2000.0f);
-    proj[1][1] *= -1; // Match Vulkan clipping
+    proj[1][1] *= -1;
 
     glm::mat4 invVP = glm::inverse(proj * view);
 
-    // Unproject near point (z = 0) and far point (z = 1)
+
     glm::vec4 nearPoint = invVP * glm::vec4(x, y, 0.0f, 1.0f);
     nearPoint /= nearPoint.w;
 
@@ -276,18 +275,17 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
         glm::vec3 rayOrigin = mCamera->getPosition();
         glm::vec3 rayDir = getMouseRay(event->pos().x(), event->pos().y());
 
-        // Generous pickup tolerance (1.2x radius)
-        if (rayIntersectsSphere(rayOrigin, rayDir, mBallPhysics.position, mBallPhysics.radius * 1.2f)) {
+        float clickRadius = std::max(mBallPhysics.radius * 1.5f, 0.6f);
+
+        if (rayIntersectsSphere(rayOrigin, rayDir, mBallPhysics.position, clickRadius)) {
             mIsDraggingBall = true;
             mBallPhysics.isGrabbed = true;
             mBallPhysics.isAirborne = true;
             mBallPhysics.currentTriangleIndex = -1;
 
-            // Define a plane perpendicular to camera forward passing through the ball
             mDragPlaneNormal = -mCamera->mForward;
             mDragPlanePoint  = mBallPhysics.position;
 
-            // Calculate grab offset so the ball does not jump to ray center
             float denom = glm::dot(rayDir, mDragPlaneNormal);
             if (std::abs(denom) > 1e-5f) {
                 float t = glm::dot(mDragPlanePoint - rayOrigin, mDragPlaneNormal) / denom;
@@ -352,7 +350,7 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
         mBallPhysics.isAirborne = true;
         mBallPhysics.currentTriangleIndex = -1;
 
-        // Give the ball throw momentum based on recent drag movement
+
         glm::vec3 throwVel = (mBallPhysics.position - mLastDragPos) / 0.016f;
         if (glm::length(throwVel) > 25.0f) {
             throwVel = glm::normalize(throwVel) * 25.0f;
@@ -369,7 +367,6 @@ void MainWindow::wheelEvent(QWheelEvent *event)
 {
     QPoint numDegrees = event->angleDelta() / 8;
 
-    // Push/pull the ball closer/further in the air when dragging
     if (mIsDraggingBall) {
         float step = (numDegrees.y() > 0) ? 1.5f : -1.5f;
         glm::vec3 forward = glm::normalize(mCamera->mForward);
