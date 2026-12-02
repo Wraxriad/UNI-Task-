@@ -67,10 +67,8 @@ void MainWindow::updateFrame()
     const float dt = 0.016f;
 
     if (mBallObject && mTerrainObject) {
-        // === BALL ARROW KEY CONTROLS ===
+        // === PLAYER BALL INPUT FORCE ===
         glm::vec3 pushDir(0.0f);
-
-        // Get camera horizontal forward & right directions
         glm::vec3 camForward = glm::normalize(glm::vec3(mCamera->mForward.x, 0.0f, mCamera->mForward.z));
         glm::vec3 camRight   = glm::normalize(glm::vec3(mCamera->mRight.x, 0.0f, mCamera->mRight.z));
 
@@ -81,18 +79,44 @@ void MainWindow::updateFrame()
 
         if (glm::length(pushDir) > 0.0f) {
             pushDir = glm::normalize(pushDir);
-            float pushForce = 15.0f; // Adjust this to make the ball roll faster or slower
+            float pushForce = 15.0f;
             mBallPhysics.inputForce = pushDir * pushForce;
         } else {
             mBallPhysics.inputForce = glm::vec3(0.0f);
         }
 
+        // === CHASER BALL AI: FOLLOW AND PUSH ===
+        if (mChaserBallObject) {
+            glm::vec3 toTarget = mBallPhysics.position - mChaserBallPhysics.position;
+            toTarget.y = 0.0f;
+
+            float distToTarget = glm::length(toTarget);
+            if (distToTarget > 1e-4f) {
+                glm::vec3 chaseDir = glm::normalize(toTarget);
+                float chaseForce = 13.5f;
+                mChaserBallPhysics.inputForce = chaseDir * chaseForce;
+            } else {
+                mChaserBallPhysics.inputForce = glm::vec3(0.0f);
+            }
+        }
+
         Mesh* mesh = mTerrainObject->getMesh();
+        const auto& vertices = mesh->getVertices();
+        const auto& indices  = mesh->getIndices();
+        glm::mat4 terrainModel = mTerrainObject->getModelMatrix();
 
-        // Pass terrain's model matrix into update
-        mBallPhysics.update(dt, mesh->getVertices(), mesh->getIndices(), mTerrainObject->getModelMatrix());
+        // === UPDATE PHYSICS FOR BOTH BALLS ===
+        mBallPhysics.update(dt, vertices, indices, terrainModel);
 
-        // Update ball visual position
+        if (mChaserBallObject) {
+            mChaserBallPhysics.update(dt, vertices, indices, terrainModel);
+
+            // === RESOLVE COLLISION BETWEEN THE TWO BALLS ===
+            BallPhysics::resolveCollision(mBallPhysics, mChaserBallPhysics, 0.75f);
+
+            mChaserBallObject->setPosition(mChaserBallPhysics.position);
+        }
+
         mBallObject->setPosition(mBallPhysics.position);
     }
 
@@ -128,14 +152,16 @@ void MainWindow::spawnTestObjects()
         mTerrainObject->setPosition(glm::vec3(0.0f, -10.0f, 0.0f));
         mTerrainObject->setScale(glm::vec3(1.0f, 1.0f, 0.3f));
         mTerrainObject->setRotation(glm::vec3(0.0f, 0.0f, 0.0f));
-
-        mBallPhysics.frictionZoneCenter = mVulkanWindow->getTerrainFrictionZoneCenter();
-        mBallPhysics.frictionZoneRadius = mVulkanWindow->getTerrainFrictionZoneRadius();
-        mBallPhysics.frictionZoneCoeff  = 0.40f;
     }
 
-    float ballVisualScale = 5.0f; // Visual size of the ball
+    float ballVisualScale = 5.0f;
+
     mBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballVisualScale));
+
+    mChaserBallObject = mVulkanWindow->spawnObject("ball.obj", "", glm::vec3(0.0f), glm::vec3(ballVisualScale));
+    if (mChaserBallObject && mChaserBallObject->getMaterial()) {
+        mChaserBallObject->getMaterial()->color = glm::vec4(1.0f, 0.25f, 0.15f, 1.0f);
+    }
 
     float maxVertexRadius = 0.0f;
     if (mBallObject && mBallObject->getMesh() && !mBallObject->getMesh()->getVertices().empty()) {
@@ -144,7 +170,9 @@ void MainWindow::spawnTestObjects()
         }
     }
 
-    mBallPhysics.radius = (maxVertexRadius > 1e-4f) ? (maxVertexRadius * ballVisualScale) : 0.3f;
+    float calculatedRadius = (maxVertexRadius > 1e-4f) ? (maxVertexRadius * ballVisualScale) : 0.3f;
+    mBallPhysics.radius = calculatedRadius;
+    mChaserBallPhysics.radius = calculatedRadius;
 
     if (mTerrainObject && !mTerrainObject->getMesh()->getIndices().empty()) {
         const auto& indices = mTerrainObject->getMesh()->getIndices();
@@ -190,8 +218,16 @@ void MainWindow::spawnTestObjects()
             mBallPhysics.acceleration = glm::vec3(0.0f);
             mBallPhysics.currentTriangleIndex = bestTriIndex;
             mBallPhysics.isAirborne = false;
-
             mBallObject->setPosition(mBallPhysics.position);
+
+            mChaserBallPhysics.position = bestBallPos + glm::vec3(3.0f, 0.0f, 2.0f);
+            mChaserBallPhysics.velocity = glm::vec3(0.0f);
+            mChaserBallPhysics.acceleration = glm::vec3(0.0f);
+            mChaserBallPhysics.isAirborne = true;
+            mChaserBallPhysics.currentTriangleIndex = -1;
+            if (mChaserBallObject) {
+                mChaserBallObject->setPosition(mChaserBallPhysics.position);
+            }
         }
     }
 }

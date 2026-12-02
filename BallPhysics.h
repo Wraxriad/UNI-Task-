@@ -25,7 +25,7 @@ public:
     // === High Friction Blue Zone ===
     glm::vec2 frictionZoneCenter{0.0f};
     float frictionZoneRadius{0.0f};
-    float frictionZoneCoeff = 0.65f; // Extra high friction
+    float frictionZoneCoeff = 0.65f;
     bool isInFrictionZone = false;
 
     float wallRestitution = 0.4f;
@@ -56,6 +56,30 @@ public:
         return glm::vec3(u, v, w);
     }
 
+    // === SPHERE-SPHERE COLLISION RESOLUTION ===
+    static void resolveCollision(BallPhysics& b1, BallPhysics& b2, float restitution = 0.75f) {
+        glm::vec3 delta = b2.position - b1.position;
+        float dist = glm::length(delta);
+        float minDist = b1.radius + b2.radius;
+
+        if (dist < minDist && dist > 1e-5f) {
+            glm::vec3 normal = delta / dist;
+            float overlap = minDist - dist;
+
+            b1.position -= normal * (overlap * 0.5f);
+            b2.position += normal * (overlap * 0.5f);
+
+            glm::vec3 relVel = b2.velocity - b1.velocity;
+            float velAlongNormal = glm::dot(relVel, normal);
+
+            if (velAlongNormal < 0.0f) {
+                float impulse = -(1.0f + restitution) * velAlongNormal * 0.5f;
+                b1.velocity -= normal * impulse;
+                b2.velocity += normal * impulse;
+            }
+        }
+    }
+
     void buildSpatialGrid(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
         if (vertices.empty() || indices.empty()) return;
 
@@ -71,14 +95,12 @@ public:
             gridMax.x = std::max(gridMax.x, v.position.x);
             gridMax.y = std::max(gridMax.y, v.position.z);
 
-            // Automatically detect blue friction zone vertices
             if (v.color.b > 0.65f && v.color.r < 0.25f) {
                 blueSum += glm::vec2(v.position.x, v.position.z);
                 blueCount++;
             }
         }
 
-        // Auto-configure the friction zone to match the visible blue patch
         if (blueCount > 0) {
             frictionZoneCenter = blueSum / static_cast<float>(blueCount);
             float maxR = 0.0f;
@@ -251,7 +273,6 @@ public:
             glm::vec3 pushOnSlope = inputForce - glm::dot(inputForce, normal) * normal;
             acceleration += pushOnSlope;
 
-            // === HIGH FRICTION BLUE ZONE TEST ===
             float currentFriction = frictionCoeff;
             if (frictionZoneRadius > 0.0f) {
                 glm::vec3 currentLocal = glm::vec3(invModel * glm::vec4(position, 1.0f));
@@ -274,12 +295,10 @@ public:
             glm::vec3 newVelocity = velocity + acceleration * dt;
             newVelocity = newVelocity - glm::dot(newVelocity, normal) * normal;
 
-            // Strong visual/tactile damping in the blue zone (mud/tar feel)
             if (isInFrictionZone) {
                 newVelocity *= 0.92f;
             }
 
-            // Stop ball from oscillating back and forth at standstill
             if (glm::length(inputForce) < 1e-4f && glm::dot(velocity, newVelocity) < 0.0f) {
                 newVelocity = glm::vec3(0.0f);
             }
@@ -312,7 +331,6 @@ public:
                 glm::vec3 worldGround = glm::vec3(terrainModelMatrix * glm::vec4(candidateLocal.x, localY, candidateLocal.z, 1.0f));
                 position.y = worldGround.y + radius;
             } else {
-                // === HIT A VERTICAL WALL AT THE EDGE OF THE MAP ===
                 glm::vec2 localCenter = (gridMin + gridMax) * 0.5f;
                 glm::vec3 worldCenter = glm::vec3(terrainModelMatrix * glm::vec4(localCenter.x, candidateLocal.y, localCenter.y, 1.0f));
 

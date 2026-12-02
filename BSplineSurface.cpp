@@ -251,7 +251,6 @@ void BSplineSurface::makeBiquadraticSurface(float h)
         float distToZone = glm::distance(glm::vec2(vert.position.x, vert.position.z), mFrictionZoneCenter);
         if (distToZone <= mFrictionZoneRadius) {
             float blend = glm::clamp((mFrictionZoneRadius - distToZone) / (mFrictionZoneRadius * 0.25f), 0.0f, 1.0f);
-            // Deep royal blue ring with a bright glowing blue center
             glm::vec3 zoneColor = (distToZone > mFrictionZoneRadius * 0.85f)
                                       ? glm::vec3(0.0f, 0.10f, 0.80f)
                                       : glm::vec3(0.0f, 0.45f, 1.00f);

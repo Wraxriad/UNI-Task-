@@ -68,6 +68,10 @@ private:
 
     GameObject* mBallObject{nullptr};
     BallPhysics mBallPhysics;
+
+    GameObject* mChaserBallObject{nullptr};
+    BallPhysics mChaserBallPhysics;
+
     GameObject* mTerrainObject{nullptr};
 
     bool mIsDraggingBall{false};
@@ -79,6 +83,8 @@ private:
     glm::vec3 getMouseRay(int mouseX, int mouseY);
     bool rayIntersectsSphere(const glm::vec3& rayOrigin, const glm::vec3& rayDir,
                              const glm::vec3& sphereCenter, float radius);
+
+
 
 };
 #endif // MAINWINDOW_H
