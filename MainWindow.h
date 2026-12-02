@@ -84,7 +84,13 @@ private:
     bool rayIntersectsSphere(const glm::vec3& rayOrigin, const glm::vec3& rayDir,
                              const glm::vec3& sphereCenter, float radius);
 
+    std::vector<float> mOriginalTerrainY;
+    std::vector<glm::vec3> mOriginalTerrainColors;
+    std::vector<float> mTrailDepression;
+    bool mTerrainBaseSaved{false};
+    int mMeshUpdateCounter{0};
 
+    void applyRugDeformationAndTrace();
 
 };
 #endif // MAINWINDOW_H

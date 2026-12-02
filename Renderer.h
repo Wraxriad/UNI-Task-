@@ -64,6 +64,8 @@ public:
     glm::vec2 getTerrainFrictionZoneCenter() const { return mTerrainFrictionZoneCenter; }
     float getTerrainFrictionZoneRadius() const { return mTerrainFrictionZoneRadius; }
 
+    void updateMeshVertexBuffer(Mesh* mesh);
+
 protected:
     //Qt event handlers - called when requestUpdate(); is called
     void exposeEvent(QExposeEvent* event) override;

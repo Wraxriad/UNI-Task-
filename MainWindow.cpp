@@ -67,7 +67,7 @@ void MainWindow::updateFrame()
     const float dt = 0.016f;
 
     if (mBallObject && mTerrainObject) {
-        // === PLAYER BALL INPUT FORCE ===
+        //PLAYER BALL INPUT FORCE ===
         glm::vec3 pushDir(0.0f);
         glm::vec3 camForward = glm::normalize(glm::vec3(mCamera->mForward.x, 0.0f, mCamera->mForward.z));
         glm::vec3 camRight   = glm::normalize(glm::vec3(mCamera->mRight.x, 0.0f, mCamera->mRight.z));
@@ -85,7 +85,7 @@ void MainWindow::updateFrame()
             mBallPhysics.inputForce = glm::vec3(0.0f);
         }
 
-        // === CHASER BALL AI: FOLLOW AND PUSH ===
+        // CHASER BALL AI ===
         if (mChaserBallObject) {
             glm::vec3 toTarget = mBallPhysics.position - mChaserBallPhysics.position;
             toTarget.y = 0.0f;
@@ -105,19 +105,19 @@ void MainWindow::updateFrame()
         const auto& indices  = mesh->getIndices();
         glm::mat4 terrainModel = mTerrainObject->getModelMatrix();
 
-        // === UPDATE PHYSICS FOR BOTH BALLS ===
+        //UPDATE PHYSICS ===
         mBallPhysics.update(dt, vertices, indices, terrainModel);
 
         if (mChaserBallObject) {
             mChaserBallPhysics.update(dt, vertices, indices, terrainModel);
-
-            // === RESOLVE COLLISION BETWEEN THE TWO BALLS ===
             BallPhysics::resolveCollision(mBallPhysics, mChaserBallPhysics, 0.75f);
-
             mChaserBallObject->setPosition(mChaserBallPhysics.position);
         }
 
         mBallObject->setPosition(mBallPhysics.position);
+
+        // RUG DEFORMATION & VISUAL TRACE ===
+        applyRugDeformationAndTrace();
     }
 
     mVulkanWindow->requestUpdate();
@@ -554,4 +554,74 @@ void MainWindow::on_actionLog_to_File_toggled(bool arg)
     mLogger.setLogToFile( arg );
 }
 
+void MainWindow::applyRugDeformationAndTrace()
+{
+    if (!mTerrainObject || !mTerrainObject->getMesh()) return;
+
+    Mesh* mesh = mTerrainObject->getMesh();
+    auto& verts = mesh->getVertices();
+    if (verts.empty()) return;
+
+    if (!mTerrainBaseSaved || mOriginalTerrainY.size() != verts.size()) {
+        mOriginalTerrainY.resize(verts.size());
+        mOriginalTerrainColors.resize(verts.size());
+        mTrailDepression.assign(verts.size(), 0.0f);
+
+        for (size_t i = 0; i < verts.size(); ++i) {
+            mOriginalTerrainY[i] = verts[i].position.y;
+            mOriginalTerrainColors[i] = verts[i].color;
+        }
+        mTerrainBaseSaved = true;
+    }
+
+    glm::mat4 invModel = glm::inverse(mTerrainObject->getModelMatrix());
+    glm::vec3 localBallPos = glm::vec3(invModel * glm::vec4(mBallPhysics.position, 1.0f));
+
+    float rugRadius = mBallPhysics.radius * 2.2f;
+    float maxSinkDepth = mBallPhysics.radius * 0.45f;
+    float permanentTrackDepth = mBallPhysics.radius * 0.18f;
+
+    bool meshChanged = false;
+
+        if (!mBallPhysics.isAirborne) {
+        for (size_t i = 0; i < verts.size(); ++i) {
+            float dx = verts[i].position.x - localBallPos.x;
+            float dz = verts[i].position.z - localBallPos.z;
+            float distSq = dx * dx + dz * dz;
+
+            if (distSq < rugRadius * rugRadius) {
+                float dist = std::sqrt(distSq);
+                float normDist = dist / rugRadius;
+
+                if (normDist < 0.6f) {
+                    float stampStrength = (1.0f - normDist / 0.6f) * 0.05f;
+                    mTrailDepression[i] = std::min(mTrailDepression[i] + stampStrength, permanentTrackDepth);
+
+                    glm::vec3 trackColor = glm::vec3(0.08f, 0.06f, 0.04f);
+                    verts[i].color = glm::mix(verts[i].color, trackColor, 0.12f);
+                    meshChanged = true;
+                }
+
+                float elasticOffset = 0.0f;
+                if (normDist < 0.8f) {
+                    float t = normDist / 0.8f;
+                    elasticOffset = -maxSinkDepth * 0.5f * (1.0f + std::cos(glm::pi<float>() * t));
+                } else {
+                    float t = (normDist - 0.8f) / 0.2f;
+                    elasticOffset = (maxSinkDepth * 0.12f) * std::sin(glm::pi<float>() * t);
+                }
+
+                verts[i].position.y = mOriginalTerrainY[i] - mTrailDepression[i] + elasticOffset;
+                meshChanged = true;
+            } else if (verts[i].position.y != (mOriginalTerrainY[i] - mTrailDepression[i])) {
+                verts[i].position.y = mOriginalTerrainY[i] - mTrailDepression[i];
+                meshChanged = true;
+            }
+        }
+    }
+
+    if (meshChanged && (++mMeshUpdateCounter % 2 == 0)) {
+        mVulkanWindow->updateMeshVertexBuffer(mesh);
+    }
+}
 
